@@ -63,7 +63,7 @@ document.addEventListener("DOMContentLoaded", () => {
       tabBtns.forEach((b) => b.classList.remove("active"));
       tabContents.forEach((c) => c.classList.remove("active"));
       btn.classList.add("active");
-      document.getElementById(btn.dataset.tab).classList.add("active");
+      document.getElementById(btn.dataset.tab)?.classList.add("active");
     });
   });
 
@@ -72,14 +72,16 @@ document.addEventListener("DOMContentLoaded", () => {
     loadDashboardData(true);
   }
 
-  pinForm.addEventListener("submit", async (e) => {
+  pinForm?.addEventListener("submit", async (e) => {
     e.preventDefault();
-    const pin = adminPinInput.value.trim();
+    const pin = adminPinInput ? adminPinInput.value.trim() : "";
     if (!pin) return;
 
-    loginError.classList.add("hidden");
-    loginBtn.disabled = true;
-    loginBtn.textContent = "جاري التحقق...";
+    loginError?.classList.add("hidden");
+    if (loginBtn) {
+      loginBtn.disabled = true;
+      loginBtn.textContent = "جاري التحقق...";
+    }
 
     try {
       const res = await API.get({ action: "verifyPin", pin });
@@ -88,25 +90,27 @@ document.addEventListener("DOMContentLoaded", () => {
         sessionStorage.setItem("meal_admin_pin", pin);
         await loadDashboardData();
       } else {
-        loginError.classList.remove("hidden");
+        loginError?.classList.remove("hidden");
       }
     } catch (err) {
       showToast("تعذر الاتصال بالخادم", "error");
     } finally {
-      loginBtn.disabled = false;
-      loginBtn.textContent = "دخول";
+      if (loginBtn) {
+        loginBtn.disabled = false;
+        loginBtn.textContent = "دخول";
+      }
     }
   });
 
-  logoutBtn.addEventListener("click", () => {
+  logoutBtn?.addEventListener("click", () => {
     sessionStorage.removeItem("meal_admin_pin");
     adminPin = "";
-    adminDashboard.classList.add("hidden");
-    loginOverlay.classList.remove("hidden");
-    adminPinInput.value = "";
+    adminDashboard?.classList.add("hidden");
+    loginOverlay?.classList.remove("hidden");
+    if (adminPinInput) adminPinInput.value = "";
   });
 
-  refreshAdminBtn.addEventListener("click", () => loadDashboardData());
+  refreshAdminBtn?.addEventListener("click", () => loadDashboardData());
 
   // ==================== جلب بيانات الإدارة ====================
   async function loadDashboardData(isAutoLogin = false) {
@@ -128,8 +132,8 @@ document.addEventListener("DOMContentLoaded", () => {
       state.projects = res.projects || [];
       state.todayMeal = state.meals.find((m) => m.date === state.today) || null;
 
-      loginOverlay.classList.add("hidden");
-      adminDashboard.classList.remove("hidden");
+      loginOverlay?.classList.add("hidden");
+      adminDashboard?.classList.remove("hidden");
 
       renderFilters();
       renderAnalytics();
@@ -142,6 +146,8 @@ document.addEventListener("DOMContentLoaded", () => {
 
   // ==================== الفلاتر والإحصائيات ====================
   function renderFilters() {
+    if (!filterMealSelect || !filterProjectSelect) return;
+
     const prevMeal = filterMealSelect.value;
     const prevProj = filterProjectSelect.value;
 
@@ -171,12 +177,12 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   }
 
-  filterMealSelect.addEventListener("change", renderAnalytics);
-  filterProjectSelect.addEventListener("change", renderAnalytics);
+  filterMealSelect?.addEventListener("change", renderAnalytics);
+  filterProjectSelect?.addEventListener("change", renderAnalytics);
 
   function getFilteredEvaluations() {
-    const mealId = filterMealSelect.value;
-    const project = filterProjectSelect.value;
+    const mealId = filterMealSelect ? filterMealSelect.value : "ALL";
+    const project = filterProjectSelect ? filterProjectSelect.value : "ALL";
 
     return state.evaluations.filter((ev) => {
       const matchMeal = mealId === "ALL" || ev.mealId === mealId;
@@ -189,75 +195,77 @@ document.addEventListener("DOMContentLoaded", () => {
     const list = getFilteredEvaluations();
     const total = list.length;
 
-    statTotalCount.textContent = total;
+    if (statTotalCount) statTotalCount.textContent = total;
 
     if (total === 0) {
-      statAvgRating.textContent = "0.0";
-      statAvgStars.textContent = "☆☆☆☆☆";
-      statRepeatRate.textContent = "0%";
+      if (statAvgRating) statAvgRating.textContent = "0.0";
+      if (statAvgStars) statAvgStars.textContent = "☆☆☆☆☆";
+      if (statRepeatRate) statRepeatRate.textContent = "0%";
     } else {
       const sum = list.reduce((acc, item) => acc + item.rating, 0);
       const avg = sum / total;
-      statAvgRating.textContent = avg.toFixed(1);
+      if (statAvgRating) statAvgRating.textContent = avg.toFixed(1);
       const fullStars = Math.round(avg);
-      statAvgStars.textContent = "★".repeat(fullStars) + "☆".repeat(5 - fullStars);
+      if (statAvgStars) statAvgStars.textContent = "★".repeat(fullStars) + "☆".repeat(5 - fullStars);
 
       const yesCount = list.filter((item) => item.repeatChoice === "نعم").length;
-      statRepeatRate.textContent = Math.round((yesCount / total) * 100) + "%";
+      if (statRepeatRate) statRepeatRate.textContent = Math.round((yesCount / total) * 100) + "%";
     }
 
-    // توزيع النجوم
-    ratingDistribution.innerHTML = "";
-    for (let s = 5; s >= 1; s--) {
-      const count = list.filter((i) => i.rating === s).length;
-      const pct = total ? Math.round((count / total) * 100) : 0;
-      ratingDistribution.innerHTML += `
-        <div class="dist-item">
-          <span>${s} نجوم</span>
-          <div class="dist-bar-bg"><div class="dist-bar-fill" style="width:${pct}%"></div></div>
-          <span>${count}</span>
-        </div>
-      `;
-    }
-
-    // توزيع التكرار
-    repeatDistribution.innerHTML = "";
-    ["نعم", "ربما", "لا"].forEach((choice) => {
-      const count = list.filter((i) => i.repeatChoice === choice).length;
-      const pct = total ? Math.round((count / total) * 100) : 0;
-      repeatDistribution.innerHTML += `
-        <div class="dist-item">
-          <span>${choice}</span>
-          <div class="dist-bar-bg"><div class="dist-bar-fill" style="width:${pct}%"></div></div>
-          <span>${pct}%</span>
-        </div>
-      `;
-    });
-
-    // جدول التقييمات
-    evaluationsBody.innerHTML = "";
-    if (total === 0) {
-      evaluationsEmpty.classList.remove("hidden");
-    } else {
-      evaluationsEmpty.classList.add("hidden");
-      list.forEach((ev) => {
-        const tr = document.createElement("tr");
-        tr.innerHTML = `
-          <td><strong>${escapeHtml(ev.employeeName)}</strong></td>
-          <td>${escapeHtml(ev.project)}</td>
-          <td>${escapeHtml(ev.mealName)}</td>
-          <td><span style="color:#f59e0b">${"★".repeat(ev.rating)}</span> (${ev.rating})</td>
-          <td>${escapeHtml(ev.repeatChoice)}</td>
-          <td>${escapeHtml(ev.notes || "—")}</td>
-         
+    if (ratingDistribution) {
+      ratingDistribution.innerHTML = "";
+      for (let s = 5; s >= 1; s--) {
+        const count = list.filter((i) => i.rating === s).length;
+        const pct = total ? Math.round((count / total) * 100) : 0;
+        ratingDistribution.innerHTML += `
+          <div class="dist-item">
+            <span>${s} نجوم</span>
+            <div class="dist-bar-bg"><div class="dist-bar-fill" style="width:${pct}%"></div></div>
+            <span>${count}</span>
+          </div>
         `;
-        evaluationsBody.appendChild(tr);
+      }
+    }
+
+    if (repeatDistribution) {
+      repeatDistribution.innerHTML = "";
+      ["نعم", "ربما", "لا"].forEach((choice) => {
+        const count = list.filter((i) => i.repeatChoice === choice).length;
+        const pct = total ? Math.round((count / total) * 100) : 0;
+        repeatDistribution.innerHTML += `
+          <div class="dist-item">
+            <span>${choice}</span>
+            <div class="dist-bar-bg"><div class="dist-bar-fill" style="width:${pct}%"></div></div>
+            <span>${pct}%</span>
+          </div>
+        `;
       });
+    }
+
+    if (evaluationsBody) {
+      evaluationsBody.innerHTML = "";
+      if (total === 0) {
+        evaluationsEmpty?.classList.remove("hidden");
+      } else {
+        evaluationsEmpty?.classList.add("hidden");
+        list.forEach((ev) => {
+          const tr = document.createElement("tr");
+          tr.innerHTML = `
+            <td><strong>${escapeHtml(ev.employeeName)}</strong></td>
+            <td>${escapeHtml(ev.project)}</td>
+            <td>${escapeHtml(ev.mealName)}</td>
+            <td><span style="color:#f59e0b">${"★".repeat(ev.rating)}</span> (${ev.rating})</td>
+            <td>${escapeHtml(ev.repeatChoice)}</td>
+            <td>${escapeHtml(ev.notes || "—")}</td>
+            <td><small class="muted">${escapeHtml(ev.timestamp)}</small></td>
+          `;
+          evaluationsBody.appendChild(tr);
+        });
+      }
     }
   }
 
-  // تصدير CSV
-  exportCsvBtn.addEventListener("click", () => {
+  exportCsvBtn?.addEventListener("click", () => {
     const list = getFilteredEvaluations();
     if (!list.length) return showToast("لا توجد بيانات للتصدير", "error");
 
@@ -288,83 +296,90 @@ document.addEventListener("DOMContentLoaded", () => {
 
   // ==================== إدارة وجبة اليوم ====================
   function renderTodayMealPanel() {
-    todayDateDisplay.textContent = `تاريخ اليوم: ${state.today}`;
+    if (todayDateDisplay) todayDateDisplay.textContent = `تاريخ اليوم: ${state.today}`;
     imageAction = "keep";
     compressedImageBase64 = "";
-    mealImageInput.value = "";
+    if (mealImageInput) mealImageInput.value = "";
 
     const meal = state.todayMeal;
     if (!meal) {
-      todayStatusBadge.textContent = "لم تُضف وجبة اليوم";
-      todayStatusBadge.className = "badge badge-neutral";
-      toggleStatusBtn.classList.add("hidden");
-      deleteMealBtn.classList.add("hidden");
+      if (todayStatusBadge) {
+        todayStatusBadge.textContent = "لم تُضف وجبة اليوم";
+        todayStatusBadge.className = "badge badge-neutral";
+      }
+      toggleStatusBtn?.classList.add("hidden");
+      deleteMealBtn?.classList.add("hidden");
 
-      mealNameInput.value = "";
-      mealDescInput.value = "";
-      imagePreviewWrapper.classList.add("hidden");
-      imagePreview.src = "";
+      if (mealNameInput) mealNameInput.value = "";
+      if (mealDescInput) mealDescInput.value = "";
+      imagePreviewWrapper?.classList.add("hidden");
+      if (imagePreview) imagePreview.src = "";
       return;
     }
 
-    mealNameInput.value = meal.name;
-    mealDescInput.value = meal.description || "";
+    if (mealNameInput) mealNameInput.value = meal.name;
+    if (mealDescInput) mealDescInput.value = meal.description || "";
 
     if (meal.status === "Active") {
-      todayStatusBadge.textContent = "التقييم مفتوح";
-      todayStatusBadge.className = "badge badge-success";
-      toggleStatusBtn.textContent = "🔒 إغلاق التقييم";
+      if (todayStatusBadge) {
+        todayStatusBadge.textContent = "التقييم مفتوح";
+        todayStatusBadge.className = "badge badge-success";
+      }
+      if (toggleStatusBtn) toggleStatusBtn.textContent = "🔒 إغلاق التقييم";
     } else {
-      todayStatusBadge.textContent = "التقييم مغلق";
-      todayStatusBadge.className = "badge badge-danger";
-      toggleStatusBtn.textContent = "🔓 فتح التقييم";
+      if (todayStatusBadge) {
+        todayStatusBadge.textContent = "التقييم مغلق";
+        todayStatusBadge.className = "badge badge-danger";
+      }
+      if (toggleStatusBtn) toggleStatusBtn.textContent = "🔓 فتح التقييم";
     }
 
-    toggleStatusBtn.classList.remove("hidden");
-    deleteMealBtn.classList.remove("hidden");
+    toggleStatusBtn?.classList.remove("hidden");
+    deleteMealBtn?.classList.remove("hidden");
 
-    if (meal.imageUrl) {
+    if (meal.imageUrl && imagePreview && imagePreviewWrapper) {
       imagePreview.src = meal.imageUrl;
       imagePreviewWrapper.classList.remove("hidden");
     } else {
-      imagePreviewWrapper.classList.add("hidden");
-      imagePreview.src = "";
+      imagePreviewWrapper?.classList.add("hidden");
+      if (imagePreview) imagePreview.src = "";
     }
   }
 
-  // ضغط الصورة من الهاتف قبل الرفع
-  mealImageInput.addEventListener("change", async (e) => {
+  mealImageInput?.addEventListener("change", async (e) => {
     const file = e.target.files[0];
     if (!file) return;
 
     try {
       compressedImageBase64 = await compressImage(file, 900, 0.78);
       imageAction = "upload";
-      imagePreview.src = compressedImageBase64;
-      imagePreviewWrapper.classList.remove("hidden");
+      if (imagePreview) imagePreview.src = compressedImageBase64;
+      imagePreviewWrapper?.classList.remove("hidden");
       showToast("تم تجهيز الصورة وضغطها بنجاح");
     } catch (err) {
       showToast("تعذر معالجة الصورة المختارة", "error");
     }
   });
 
-  removeImageBtn.addEventListener("click", () => {
+  removeImageBtn?.addEventListener("click", () => {
     imageAction = "remove";
     compressedImageBase64 = "";
-    mealImageInput.value = "";
-    imagePreview.src = "";
-    imagePreviewWrapper.classList.add("hidden");
+    if (mealImageInput) mealImageInput.value = "";
+    if (imagePreview) imagePreview.src = "";
+    imagePreviewWrapper?.classList.add("hidden");
   });
 
-  mealForm.addEventListener("submit", async (e) => {
+  mealForm?.addEventListener("submit", async (e) => {
     e.preventDefault();
-    const name = mealNameInput.value.trim();
-    const description = mealDescInput.value.trim();
+    const name = mealNameInput ? mealNameInput.value.trim() : "";
+    const description = mealDescInput ? mealDescInput.value.trim() : "";
 
     if (!name) return showToast("يرجى كتابة اسم الوجبة", "error");
 
-    saveMealBtn.disabled = true;
-    saveMealBtn.textContent = "جاري الحفظ والرفع...";
+    if (saveMealBtn) {
+      saveMealBtn.disabled = true;
+      saveMealBtn.textContent = "جاري الحفظ والرفع...";
+    }
 
     try {
       const res = await API.post({
@@ -386,12 +401,14 @@ document.addEventListener("DOMContentLoaded", () => {
     } catch (err) {
       showToast("حدث خطأ أثناء الاتصال بالخادم", "error");
     } finally {
-      saveMealBtn.disabled = false;
-      saveMealBtn.textContent = "حفظ ونشر وجبة اليوم";
+      if (saveMealBtn) {
+        saveMealBtn.disabled = false;
+        saveMealBtn.textContent = "حفظ ونشر وجبة اليوم";
+      }
     }
   });
 
-  toggleStatusBtn.addEventListener("click", async () => {
+  toggleStatusBtn?.addEventListener("click", async () => {
     if (!state.todayMeal) return;
     toggleStatusBtn.disabled = true;
     try {
@@ -403,13 +420,17 @@ document.addEventListener("DOMContentLoaded", () => {
       if (res.success) {
         showToast(res.newStatus === "Active" ? "تم فتح التقييم" : "تم إغلاق التقييم", "success");
         await loadDashboardData();
+      } else {
+        showToast(res.error || "تعذر تغيير الحالة", "error");
       }
+    } catch (err) {
+      showToast("حدث خطأ أثناء الاتصال بالخادم", "error");
     } finally {
       toggleStatusBtn.disabled = false;
     }
   });
 
-  deleteMealBtn.addEventListener("click", async () => {
+  deleteMealBtn?.addEventListener("click", async () => {
     if (!state.todayMeal) return;
     if (!confirm("هل أنت متأكد من حذف وجبة اليوم؟")) return;
 
@@ -423,7 +444,11 @@ document.addEventListener("DOMContentLoaded", () => {
       if (res.success) {
         showToast("تم حذف وجبة اليوم", "success");
         await loadDashboardData();
+      } else {
+        showToast(res.error || "تعذر حذف الوجبة", "error");
       }
+    } catch (err) {
+      showToast("حدث خطأ أثناء الاتصال بالخادم", "error");
     } finally {
       deleteMealBtn.disabled = false;
     }
@@ -431,6 +456,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
   // ==================== إدارة المشاريع ====================
   function renderProjects() {
+    if (!projectsList) return;
     projectsList.innerHTML = "";
     if (!state.projects.length) {
       projectsList.innerHTML = '<li class="empty-msg">لا توجد مشاريع مضافة حالياً</li>';
@@ -442,19 +468,19 @@ document.addEventListener("DOMContentLoaded", () => {
       li.className = "project-item";
       li.innerHTML = `
         <span>📍 ${escapeHtml(proj.name)}</span>
-        <button class="btn btn-danger-ghost btn-sm" data-id="${escapeHtml(proj.id)}">حذف</button>
+        <button type="button" class="btn btn-danger-ghost btn-sm" data-id="${escapeHtml(proj.id)}">حذف</button>
       `;
       li.querySelector("button").addEventListener("click", () => handleDeleteProject(proj.id, proj.name));
       projectsList.appendChild(li);
     });
   }
 
-  addProjectForm.addEventListener("submit", async (e) => {
+  addProjectForm?.addEventListener("submit", async (e) => {
     e.preventDefault();
-    const projectName = newProjectName.value.trim();
+    const projectName = newProjectName ? newProjectName.value.trim() : "";
     if (!projectName) return;
 
-    addProjectBtn.disabled = true;
+    if (addProjectBtn) addProjectBtn.disabled = true;
     try {
       const res = await API.post({
         action: "addProject",
@@ -462,14 +488,16 @@ document.addEventListener("DOMContentLoaded", () => {
         projectName
       });
       if (res.success) {
-        newProjectName.value = "";
+        if (newProjectName) newProjectName.value = "";
         showToast("تم إضافة المشروع بنجاح", "success");
         await loadDashboardData();
       } else {
         showToast(res.error || "تعذر الإضافة", "error");
       }
+    } catch (err) {
+      showToast("حدث خطأ أثناء الاتصال بالخادم", "error");
     } finally {
-      addProjectBtn.disabled = false;
+      if (addProjectBtn) addProjectBtn.disabled = false;
     }
   });
 
@@ -484,6 +512,8 @@ document.addEventListener("DOMContentLoaded", () => {
       if (res.success) {
         showToast("تم حذف المشروع", "success");
         await loadDashboardData();
+      } else {
+        showToast(res.error || "تعذر حذف المشروع", "error");
       }
     } catch (err) {
       showToast("تعذر حذف المشروع", "error");
